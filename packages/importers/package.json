@@ -24,7 +24,7 @@
   },
   "dependencies": {
     "@mydivelog/domain": "workspace:*",
-    "fast-xml-parser": "^5.11.2"
+    "fast-xml-parser": "^5.12.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
