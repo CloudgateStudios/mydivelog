@@ -18,7 +18,7 @@
     "@fontsource/ibm-plex-serif": "^5.3.0",
     "@mydivelog/db": "workspace:*",
     "@mydivelog/domain": "workspace:*",
-    "jose": "^6.2.18",
+    "jose": "^6.3.1",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
