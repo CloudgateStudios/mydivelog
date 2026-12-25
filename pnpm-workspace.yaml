@@ -18,3 +18,14 @@ allowBuilds:
   prisma: true
   sharp: true
   unrs-resolver: true
+
+# Security fixes a parent package's own version range will not accept. Each is
+# scoped to the vulnerable versions, so it stops applying once the parent moves
+# on, and can be deleted then.
+#
+# mysql2 and effect are pinned exactly by Prisma 7; qs is held at 6.15 by the
+# Express 4 inside @lhci/cli.
+overrides:
+  'effect@<3.22.1': ^3.22.1
+  'mysql2@<3.25.0': ^3.25.0
+  'qs@<6.16.1': ^6.16.1
