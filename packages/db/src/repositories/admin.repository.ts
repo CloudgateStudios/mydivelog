@@ -459,9 +459,20 @@ export function createAdminRepository(prisma: PrismaClient) {
             }
           }
 
+          // The panel's form sends every field back, so only a time that moved
+          // counts as staff supplying one. Otherwise correcting a depth would
+          // quietly turn a midnight placeholder into a recorded start.
+          const movedTime =
+            data.startTimeLocal instanceof Date &&
+            data.startTimeLocal.getTime() !== before.startTimeLocal.getTime();
+
           const after = await tx.dive.update({
             where: { id },
-            data: { ...data, version: { increment: 1 } },
+            data: {
+              ...data,
+              ...(movedTime && data.startTimeKnown === undefined ? { startTimeKnown: true } : {}),
+              version: { increment: 1 },
+            },
           });
           return {
             dive: after,
@@ -591,6 +602,7 @@ export type DiveChanges = Pick<
   | 'diveNumber'
   | 'startTimeUtc'
   | 'startTimeLocal'
+  | 'startTimeKnown'
   | 'tzOffsetMinutes'
   | 'durationS'
   | 'maxDepthM'
@@ -617,6 +629,7 @@ export const AUDITABLE_DIVE_FIELDS = new Set([
   'diveNumber',
   'startTimeUtc',
   'startTimeLocal',
+  'startTimeKnown',
   'tzOffsetMinutes',
   'durationS',
   'maxDepthM',

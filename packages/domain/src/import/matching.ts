@@ -17,6 +17,8 @@ export type MatchCandidate = {
   startTimeUtc?: Date;
   /** Wall clock at the site. The only time a spreadsheet actually records. */
   startTimeLocal?: Date;
+  /** `false` when the time above is midnight standing in for "not recorded". */
+  startTimeKnown?: boolean;
   durationS?: number;
   maxDepthM?: number;
   site?: { name?: string; lat?: number; lon?: number };
@@ -72,6 +74,20 @@ export const AMBIGUOUS_THRESHOLD = 0.45;
  */
 export const SUSPECT_OFFSET_NEVER_AUTO_MERGES = true;
 
+/**
+ * Two dives where at least one has no time of day never auto-merge either.
+ *
+ * The same argument, and the same reason it is a rule rather than a threshold.
+ * Midnight compared with midnight is zero minutes apart, which scored as the
+ * best time evidence there is: two dives at one site on one day, 20 m and
+ * 20.5 m, reached 0.80 and merged without anyone being asked.
+ *
+ * The weight is chosen so that a shared date plus the same site, depth or
+ * duration is worth a question, and a shared date alone is not.
+ */
+export const SAME_DATE_NO_TIME = 'sameDateNoTime';
+const SAME_DATE_NO_TIME_WEIGHT = 0.35;
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -98,6 +114,8 @@ export type TimeComparison = {
   /** Absolute difference in milliseconds, on whichever basis was used. */
   deltaMs?: number;
   sameLocalDate: boolean;
+  /** One side or both recorded only a date, so there is no delta to report. */
+  dateOnly?: boolean;
 };
 
 /**
@@ -114,8 +132,8 @@ export type TimeComparison = {
  * genuinely resolved one.
  */
 export function compareTimes(
-  observation: { utc?: Date; local?: Date },
-  candidate: { startTimeUtc?: Date; startTimeLocal?: Date },
+  observation: { utc?: Date; local?: Date; dateOnly?: boolean },
+  candidate: { startTimeUtc?: Date; startTimeLocal?: Date; startTimeKnown?: boolean },
 ): TimeComparison {
   const localPair =
     observation.local && candidate.startTimeLocal
@@ -133,6 +151,9 @@ export function compareTimes(
   if (!pair) return { basis, sameLocalDate: false };
 
   const [a, b] = pair;
+  if (observation.dateOnly === true || candidate.startTimeKnown === false) {
+    return { basis, sameLocalDate: sameUtcDate(a, b), dateOnly: true };
+  }
   return {
     basis,
     deltaMs: Math.abs(a.getTime() - b.getTime()),
@@ -181,6 +202,13 @@ export function scoreMatch(observation: DiveObservation, candidate: MatchCandida
   };
 
   const time = compareTimes(observation.startTime, candidate);
+  if (time.dateOnly && time.sameLocalDate) {
+    add(
+      SAME_DATE_NO_TIME,
+      SAME_DATE_NO_TIME_WEIGHT,
+      'Same date, but at least one of them has no start time.',
+    );
+  }
   if (time.deltaMs !== undefined) {
     const minutes = time.deltaMs / MINUTE;
     const basis = time.basis === 'local' ? 'local time' : 'UTC';
@@ -276,6 +304,7 @@ export function selectCandidates(
 ): MatchCandidate[] {
   return dives.filter((dive) => {
     const time = compareTimes(observation.startTime, dive);
+    if (time.dateOnly) return time.sameLocalDate;
     if (time.deltaMs === undefined) return false;
     return time.deltaMs <= CANDIDATE_WINDOW_MS;
   });
@@ -321,6 +350,17 @@ export function matchObservation(
       note:
         'This record’s timezone offset could not be verified, so its time of day is unreliable — ' +
         'and time of day is what tells same-day dives apart.',
+    };
+  }
+
+  if (best.reasons.some((r) => r.signal === SAME_DATE_NO_TIME)) {
+    return {
+      decision: 'ambiguous',
+      best,
+      considered,
+      note:
+        'With no start time, only the date can be compared, and several dives in one day can ' +
+        'look alike. You decide whether this is the same dive.',
     };
   }
 

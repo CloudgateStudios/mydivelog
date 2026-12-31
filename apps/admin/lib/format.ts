@@ -9,6 +9,10 @@ export const dateTime = (value: Date | string | null | undefined): string => {
 export const date = (value: Date | string | null | undefined): string =>
   value ? dateTime(value).slice(0, 10) : '—';
 
+/** When a dive started, or only its date when no source recorded a time. */
+export const startOf = (dive: { startTimeLocal: Date; startTimeKnown: boolean }): string =>
+  dive.startTimeKnown ? dateTime(dive.startTimeLocal) : `${date(dive.startTimeLocal)} (no time)`;
+
 export const metres = (value: number | null | undefined): string =>
   value === null || value === undefined ? '—' : `${value.toFixed(2)} m`;
 
@@ -46,11 +50,12 @@ export const bytes = (value: number): string => {
  *
  * Dates are stored with an `@date:` prefix so they survive the JSON column,
  * which is an implementation detail of the storage and not something a person
- * reading a provenance table should have to decode.
+ * reading a provenance table should have to decode. So is the midnight on a date
+ * whose source gave no time.
  */
-export const provenanceValue = (value: unknown): string => {
+export const provenanceValue = (value: unknown, dateOnly = false): string => {
   if (typeof value === 'string' && value.startsWith('@date:')) {
-    return dateTime(value.slice(6));
+    return dateOnly ? date(value.slice(6)) : dateTime(value.slice(6));
   }
   const text = JSON.stringify(value);
   if (text === undefined) return '—';

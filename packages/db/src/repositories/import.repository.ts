@@ -87,12 +87,13 @@ export type CommitResult = {
 const REQUIRED_COLUMNS = new Set(['startTimeUtc', 'startTimeLocal']);
 
 /** What an unasserted column falls back to, where a default is meaningful. */
-const COLUMN_DEFAULTS: Record<string, unknown> = { tzOffsetMinutes: 0 };
+const COLUMN_DEFAULTS: Record<string, unknown> = { tzOffsetMinutes: 0, startTimeKnown: true };
 
 const DIVE_COLUMNS = {
   startTimeUtc: 'startTimeUtc',
   startTimeLocal: 'startTimeLocal',
   tzOffsetMinutes: 'tzOffsetMinutes',
+  startTimeKnown: 'startTimeKnown',
   durationS: 'durationS',
   maxDepthM: 'maxDepthM',
   avgDepthM: 'avgDepthM',
@@ -379,9 +380,14 @@ function assignDiveNumbers(
 ): { numbers: Map<number, number>; fromFile: number; assigned: number } {
   const creating = rows.filter((row) => row.decision === 'create' || row.diveId === undefined);
 
+  // Local time where there is no UTC, which is every spreadsheet: reading only
+  // UTC numbered a newest-first sheet by row and made the latest dive number 1.
+  const startOf = (row: CommitRow): number | undefined =>
+    ((row.fields['startTimeUtc'] ?? row.fields['startTimeLocal']) as Date | undefined)?.getTime();
+
   const ordered = [...creating].sort((a, b) => {
-    const at = (a.fields['startTimeUtc'] as Date | undefined)?.getTime();
-    const bt = (b.fields['startTimeUtc'] as Date | undefined)?.getTime();
+    const at = startOf(a);
+    const bt = startOf(b);
     if (at === undefined && bt === undefined) return a.rowIndex - b.rowIndex;
     if (at === undefined) return 1;
     if (bt === undefined) return -1;

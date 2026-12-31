@@ -63,7 +63,7 @@ export class ExportsService {
   private async read(scope: UserScope, withProfiles: boolean): Promise<Logbook> {
     const dives = await this.prisma.dive.findMany({
       where: { userId: scope.userId, deletedAt: null },
-      orderBy: { startTimeUtc: 'asc' },
+      orderBy: [{ startTimeUtc: 'asc' }, { diveNumber: 'asc' }],
       include: {
         site: true,
         profile: withProfiles,
@@ -92,6 +92,7 @@ export class ExportsService {
         startTimeLocal: dive.startTimeLocal,
         startTimeUtc: dive.startTimeUtc,
         tzOffsetMinutes: dive.tzOffsetMinutes,
+        ...(dive.startTimeKnown ? {} : { startTimeKnown: false as const }),
         ...(dive.durationS === null ? {} : { durationS: dive.durationS }),
         ...(dive.maxDepthM === null ? {} : { maxDepthM: dive.maxDepthM }),
         ...(dive.avgDepthM === null ? {} : { avgDepthM: dive.avgDepthM }),

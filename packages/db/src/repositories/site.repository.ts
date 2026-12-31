@@ -138,7 +138,7 @@ export function createSiteRepository(prisma: PrismaClient) {
           waterTempMinC: true,
           hasProfile: true,
         },
-        orderBy: { startTimeUtc: 'desc' },
+        orderBy: [{ startTimeUtc: 'desc' }, { diveNumber: 'desc' }],
       });
       if (dives.length === 0) return null;
 

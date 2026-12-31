@@ -105,7 +105,7 @@ export function createDiveRepository(prisma: PrismaClient) {
     const tiebreak = { id: 'asc' } as const;
     switch (sort) {
       case 'date_asc':
-        return [{ startTimeUtc: 'asc' }, tiebreak];
+        return [{ startTimeUtc: 'asc' }, { diveNumber: 'asc' }, tiebreak];
       // Nulls last on both: a dive with no recorded depth is not the deepest,
       // and Postgres sorts NULL first on DESC by default.
       case 'depth_desc':
@@ -115,7 +115,9 @@ export function createDiveRepository(prisma: PrismaClient) {
       case 'number_asc':
         return [{ diveNumber: 'asc' }, tiebreak];
       default:
-        return [{ startTimeUtc: 'desc' }, tiebreak];
+        // Dives logged by date alone all share midnight. Their numbers are the
+        // only order they have, and falling through to id would shuffle a day.
+        return [{ startTimeUtc: 'desc' }, { diveNumber: 'desc' }, tiebreak];
     }
   };
 

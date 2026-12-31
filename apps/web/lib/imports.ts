@@ -19,6 +19,7 @@ export type ImportRow = {
   }[];
   preview: {
     startTimeLocal: string | null;
+    startTimeKnown: boolean;
     tzOffsetMinutes: number | null;
     durationS: number | null;
     maxDepthM: number | null;

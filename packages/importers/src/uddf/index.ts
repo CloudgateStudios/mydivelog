@@ -240,6 +240,7 @@ function readDive(
       raw: parsed.raw,
       ...pick('offsetMinutes', repair.offsetMinutes),
       ...(repair.suspect ? { offsetSuspect: true } : {}),
+      ...(parsed.dateOnly ? { dateOnly: true } : {}),
     });
   }
 

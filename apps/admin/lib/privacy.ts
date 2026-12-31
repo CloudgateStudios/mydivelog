@@ -25,6 +25,7 @@ export const DIVE_SELECT = {
   diveNumber: true,
   startTimeUtc: true,
   startTimeLocal: true,
+  startTimeKnown: true,
   tzOffsetMinutes: true,
   durationS: true,
   maxDepthM: true,

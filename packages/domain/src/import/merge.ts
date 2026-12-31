@@ -64,6 +64,7 @@ export const FIELD_CLASS: Readonly<Record<string, FieldClass>> = {
   startTimeLocal: 'measured',
   startTimeUtc: 'measured',
   tzOffsetMinutes: 'measured',
+  startTimeKnown: 'measured',
 
   maxDepthM: 'measured',
   avgDepthM: 'measured',
@@ -347,8 +348,26 @@ export type MergedDive = {
   contestedFields: string[];
 };
 
+/** Everything a source says about when a dive started. */
+const TIME_FIELDS = ['startTimeLocal', 'startTimeUtc', 'tzOffsetMinutes', 'startTimeKnown'];
+
+/**
+ * Whether a source knew the time of day. `startTimeKnown` is only ever
+ * asserted as `false`, so a source that says nothing about it did.
+ */
+const knowsStartTime = (fields: Readonly<Record<string, unknown>>): boolean =>
+  fields['startTimeKnown'] !== false &&
+  (fields['startTimeLocal'] !== undefined || fields['startTimeUtc'] !== undefined);
+
 /**
  * Resolves every field a set of sources touched.
+ *
+ * Time is the one group of fields not decided independently. A date with no
+ * time is stored as midnight, and by the ordinary rules that midnight could
+ * win: two spreadsheets are of equal standing, and the more recent record is
+ * preferred. A source that knew the time therefore always beats one that only
+ * knew the date, and the loser's time fields sit out together so a dive never
+ * shows one source's clock beside another's claim not to have one.
  *
  * Sources are passed as flattened field maps rather than observations so that
  * an existing dive's current values participate on the same footing as an
@@ -368,10 +387,14 @@ export function mergeDive(
 
   const fields: Record<string, FieldResolution> = {};
   const contestedFields: string[] = [];
+  const someoneKnowsTheTime = sources.some((s) => knowsStartTime(s.fields));
 
   for (const path of [...paths].sort()) {
     const contributions: Contribution[] = sources
       .filter((s) => path in s.fields)
+      .filter(
+        (s) => !someoneKnowsTheTime || !TIME_FIELDS.includes(path) || knowsStartTime(s.fields),
+      )
       .map((s) => ({
         sourceId: s.sourceId,
         sourceKind: s.sourceKind,

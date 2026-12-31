@@ -1,5 +1,5 @@
 import { db, DIVE_SELECT } from '../../lib/db';
-import { dateTime, metres, minutes, offset, shortId } from '../../lib/format';
+import { metres, minutes, offset, shortId, startOf } from '../../lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +59,7 @@ export default async function Dives({
                 <td className="num">
                   <a href={`/dives/${dive.id}`}>{dive.diveNumber}</a>
                 </td>
-                <td className="mono">{dateTime(dive.startTimeLocal)}</td>
+                <td className="mono">{startOf(dive)}</td>
                 <td className="mono muted">
                   {offset(dive.tzOffsetMinutes)}
                   {dive.provenance.length === 0 && (

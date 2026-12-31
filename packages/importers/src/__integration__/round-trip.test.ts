@@ -58,6 +58,7 @@ const toExportable = (dive: PipelineDive): ExportableDive => {
     ...(num('diveNumber') === undefined ? {} : { diveNumber: num('diveNumber') as number }),
     ...(v['startTimeLocal'] instanceof Date ? { startTimeLocal: v['startTimeLocal'] } : {}),
     ...(v['startTimeUtc'] instanceof Date ? { startTimeUtc: v['startTimeUtc'] } : {}),
+    ...(v['startTimeKnown'] === false ? { startTimeKnown: false as const } : {}),
     ...(num('tzOffsetMinutes') === undefined
       ? {}
       : { tzOffsetMinutes: num('tzOffsetMinutes') as number }),
@@ -256,4 +257,37 @@ describe('CSV export', () => {
     const sparse = table.rows.find((r) => r['Max Depth (ft)'] === '' || r['Max Depth (m)'] === '');
     expect(sparse).toBeDefined();
   });
+});
+
+describe('a dive with a date and no start time', () => {
+  // Every format has to say "no time" in its own way, because a midnight in the
+  // file comes back as a dive that began at midnight.
+  const day = new Date('2025-08-16T00:00:00Z');
+  const dateOnly: Logbook = {
+    dives: [{ startTimeLocal: day, startTimeUtc: day, startTimeKnown: false, maxDepthM: 20 }],
+  };
+  const midnight: Logbook = { dives: [{ startTimeLocal: day, startTimeUtc: day, maxDepthM: 20 }] };
+
+  const formats = {
+    json: (l: Logbook) => parseMydivelog(JSON.stringify(exportMydivelog(l))).observations,
+    uddf: (l: Logbook) => parseUddf(exportUddf(l)).observations,
+    csv: (l: Logbook) => {
+      const table = parseCsv(exportCsv(l));
+      return parseTabular(table.headers, table.rows).observations;
+    },
+  };
+
+  for (const [name, roundTrip] of Object.entries(formats)) {
+    it(`survives ${name}`, () => {
+      const time = roundTrip(dateOnly)[0]?.startTime;
+      expect(time?.dateOnly).toBe(true);
+      expect(time?.local?.toISOString()).toBe(day.toISOString());
+    });
+
+    it(`is not confused with a real midnight in ${name}`, () => {
+      const time = roundTrip(midnight)[0]?.startTime;
+      expect(time?.dateOnly).toBeUndefined();
+      expect(time?.local?.toISOString()).toBe(day.toISOString());
+    });
+  }
 });

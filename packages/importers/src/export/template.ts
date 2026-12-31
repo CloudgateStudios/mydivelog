@@ -54,7 +54,7 @@ const COLUMNS: readonly TemplateColumn[] = [
     header: () => 'Time In',
     field: 'timeIn',
     example: () => '09:53',
-    hint: 'The time you entered the water, as a 24-hour clock. Blank means midnight.',
+    hint: 'The time you entered the water, as a 24-hour clock. Leave blank if you did not note it.',
   },
   {
     header: () => 'Duration (minutes)',

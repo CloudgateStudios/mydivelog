@@ -12,6 +12,7 @@ type Detail = {
   startTimeLocal: string;
   startTimeUtc: string;
   tzOffsetMinutes: number;
+  startTimeKnown: boolean;
   durationS: number | null;
   maxDepthM: number | null;
   avgDepthM: number | null;
@@ -27,7 +28,12 @@ type Detail = {
   tags: { slug: string; label: string }[];
   buddies: string[];
   profile: { sampleCount: number } | null;
-  sources: { sourceKind: string; sourceRef: string | null; recordedAt: string }[];
+  sources: {
+    sourceKind: string;
+    sourceRef: string | null;
+    recordedAt: string;
+    dateOnly: boolean;
+  }[];
   provenance: {
     fieldPath: string;
     value: unknown;
@@ -66,8 +72,14 @@ export default async function DiveDetail({ params }: { params: Promise<{ id: str
           {dive.site && <span className="muted"> · {dive.site.name}</span>}
         </h1>
         <p className="lede">
-          {formatLocal(dive.startTimeLocal)}{' '}
-          <span className="muted">{offset(dive.tzOffsetMinutes)}</span>
+          {dive.startTimeKnown ? (
+            <>
+              {formatLocal(dive.startTimeLocal)}{' '}
+              <span className="muted">{offset(dive.tzOffsetMinutes)}</span>
+            </>
+          ) : (
+            dive.startTimeLocal.slice(0, 10)
+          )}
           {dive.maxDepthM !== null && ` · ${u.depth(dive.maxDepthM)}`}
           {dive.durationS !== null && ` · ${u.duration(dive.durationS)}`}
         </p>
@@ -87,10 +99,15 @@ export default async function DiveDetail({ params }: { params: Promise<{ id: str
         <section>
           <h2>Details</h2>
           <dl className="facts">
-            <Fact
-              label="Started"
-              value={`${formatLocal(dive.startTimeLocal)} ${offset(dive.tzOffsetMinutes)}`}
-            />
+            {/* Without a time there is no "started", only a day. */}
+            {dive.startTimeKnown ? (
+              <Fact
+                label="Started"
+                value={`${formatLocal(dive.startTimeLocal)} ${offset(dive.tzOffsetMinutes)}`}
+              />
+            ) : (
+              <Fact label="Date" value={dive.startTimeLocal.slice(0, 10)} />
+            )}
             <Fact label="Duration" value={u.duration(dive.durationS)} />
             <Fact label="Max depth" value={u.depth(dive.maxDepthM)} />
             <Fact label="Average depth" value={u.depth(dive.avgDepthM)} />
@@ -157,8 +174,13 @@ function Provenance({ dive, u }: { dive: Detail; u: Awaited<ReturnType<typeof wi
   // says otherwise is just noise.
   const disagreements = [...contested.entries()]
     .filter(([fieldPath, rows]) => {
-      const shown = new Set(rows.map((r) => display(fieldPath, r.value, u)));
-      return shown.size > 1;
+      const shown = [...new Set(rows.map((r) => display(fieldPath, r.value, u)))];
+      // A date on its own agrees with any time that day. It is the less
+      // precise answer, not a different one.
+      if (fieldPath === 'startTimeLocal') {
+        return !shown.every((a) => shown.every((b) => a.startsWith(b) || b.startsWith(a)));
+      }
+      return shown.length > 1;
     })
     .sort(([a], [b]) => a.localeCompare(b));
 
@@ -175,7 +197,10 @@ function Provenance({ dive, u }: { dive: Detail; u: Awaited<ReturnType<typeof wi
         {dive.sources.map((source, i) => (
           <li key={`${source.sourceKind}-${i}`}>
             <strong>{sourceName(source.sourceKind)}</strong>{' '}
-            <span className="muted">recorded {formatLocal(source.recordedAt)}</span>
+            <span className="muted">
+              recorded{' '}
+              {source.dateOnly ? source.recordedAt.slice(0, 10) : formatLocal(source.recordedAt)}
+            </span>
           </li>
         ))}
       </ul>

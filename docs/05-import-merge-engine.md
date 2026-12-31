@@ -53,7 +53,7 @@ type DiveObservation = {
   sourceRef?: string          // the source's own id, for idempotent re-import
   sourceKind: string
 
-  startTime: { utc?: Date; local?: Date; offsetMinutes?: number; raw: string }
+  startTime: { utc?: Date; local?: Date; offsetMinutes?: number; raw: string; dateOnly?: boolean }
   durationS?: number
   maxDepthM?: number
   avgDepthM?: number
@@ -182,6 +182,20 @@ score.
 **One-to-one constraint:** within a batch, an existing dive can receive at most one
 observation. Two observations both scoring high against one dive is itself a signal — it
 means the source has duplicates or the times are wrong. Both go to review.
+
+### Dives with no start time
+
+Many divers record a date and nothing else. Such a dive is stored at midnight so that it
+sorts, with `startTimeKnown = false` to say the midnight is a placeholder. When either
+side of a comparison has no time:
+
+- the 6-hour window is replaced by "same local date"
+- the date counts for 0.35 and no time-of-day signal is scored
+- the match is **always ambiguous**, whatever its score, unless the source id is the same
+
+When sources are merged, one that knows the time always beats one that knows only the
+date, regardless of precedence. Surface intervals are not computed next to such a dive,
+and dives sharing a date keep the order of their dive numbers.
 
 ### Site matching
 Separate from dive matching and runs first, because a resolved site improves dive scores.

@@ -119,6 +119,7 @@ model Dive {
 
   startTimeUtc      DateTime @db.Timestamptz
   startTimeLocal    DateTime
+  startTimeKnown    Boolean @default(true) // false: only the date is known, times are midnight
   tzOffsetMinutes   Int
   tzName            String?
 

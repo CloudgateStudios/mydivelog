@@ -483,7 +483,7 @@ function summarize<T extends { reason: string }>(
 
 const when = (row: ImportRow): string =>
   row.preview.startTimeLocal
-    ? row.preview.startTimeLocal.replace('T', ' ').slice(0, 16)
+    ? row.preview.startTimeLocal.replace('T', ' ').slice(0, row.preview.startTimeKnown ? 16 : 10)
     : 'no date';
 
 const FORMAT_NAMES: Record<string, string> = {

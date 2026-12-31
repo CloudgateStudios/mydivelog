@@ -49,6 +49,8 @@ export function observationFields(o: DiveObservation): Record<string, unknown> {
   set('startTimeLocal', o.startTime.local);
   set('startTimeUtc', o.startTime.utc);
   set('tzOffsetMinutes', o.startTime.offsetMinutes);
+  // Asserted only when false: a source that gives a time says so by giving it.
+  set('startTimeKnown', o.startTime.dateOnly === true ? false : undefined);
   set('durationS', o.durationS);
   set('maxDepthM', o.maxDepthM);
   set('avgDepthM', o.avgDepthM);
@@ -183,6 +185,7 @@ function toCandidate(dive: PipelineDive): MatchCandidate {
     id: dive.key,
     ...(v['startTimeUtc'] instanceof Date ? { startTimeUtc: v['startTimeUtc'] } : {}),
     ...(v['startTimeLocal'] instanceof Date ? { startTimeLocal: v['startTimeLocal'] } : {}),
+    ...(v['startTimeKnown'] === false ? { startTimeKnown: false } : {}),
     ...(typeof v['durationS'] === 'number' ? { durationS: v['durationS'] } : {}),
     ...(typeof v['maxDepthM'] === 'number' ? { maxDepthM: v['maxDepthM'] } : {}),
     ...(site ? { site } : {}),

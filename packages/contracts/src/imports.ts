@@ -106,6 +106,8 @@ export const ImportRow = z.object({
   /** Enough of the parsed dive to review it without fetching more. */
   preview: z.object({
     startTimeLocal: z.string().nullish(),
+    /** `false` when the file gave a date and no time of day. */
+    startTimeKnown: z.boolean().default(true),
     tzOffsetMinutes: z.number().int().nullish(),
     durationS: z.number().nullish(),
     maxDepthM: z.number().nullish(),

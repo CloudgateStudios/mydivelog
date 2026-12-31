@@ -78,6 +78,7 @@ function toRow(row: StoredRow): ImportRow {
     preview: {
       // Stored with an `@date:` tag so it survives JSON; shown without it.
       startTimeLocal: typeof local === 'string' ? local.replace(/^@date:/, '') : null,
+      startTimeKnown: observation['startTimeKnown'] !== false,
       tzOffsetMinutes: numberOr(observation['tzOffsetMinutes']),
       durationS: numberOr(observation['durationS']),
       maxDepthM: numberOr(observation['maxDepthM']),
