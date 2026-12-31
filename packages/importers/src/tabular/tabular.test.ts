@@ -185,7 +185,20 @@ describe('parseTabular on rows a human wrote', () => {
   it('places a dive at midnight when the time column is unusable, and says so', () => {
     const o = parse({ Date: '41062', 'Time In': 'after lunch' });
     expect(o?.startTime.local?.toISOString()).toBe('2012-06-02T00:00:00.000Z');
+    expect(o?.startTime.dateOnly).toBe(true);
     expect(o?.issues.some((i) => i.code === 'unreadable_time')).toBe(true);
+  });
+
+  it('knows a missing time from a dive that began at midnight', () => {
+    for (const row of [{ Date: '41062' }, { Date: '41062', 'Time In': '' }]) {
+      const o = parse(row);
+      expect(o?.startTime.dateOnly).toBe(true);
+      // Nothing went wrong: a date is all this diver wrote down.
+      expect(o?.issues).toEqual([]);
+    }
+    for (const cell of ['0', '00:00', '12:00 AM']) {
+      expect(parse({ Date: '41062', 'Time In': cell })?.startTime.dateOnly).toBeUndefined();
+    }
   });
 
   it('rejects a clock time that is not one', () => {

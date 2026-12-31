@@ -280,3 +280,71 @@ describe('assignBatch', () => {
     expect(assignBatch(rows, [target])[0]?.outcome.decision).toBe('create');
   });
 });
+
+describe('dives with a date and no start time', () => {
+  const day = new Date('2025-08-16T00:00:00Z');
+  const wall = { name: 'North Wall' };
+  const undated = (over: Partial<DiveObservation> = {}): DiveObservation =>
+    observation({ startTime: { local: day, raw: '2025-08-16', dateOnly: true }, ...over });
+  const logged = (over: Partial<MatchCandidate> = {}): MatchCandidate => ({
+    id: 'dive-1',
+    startTimeLocal: day,
+    startTimeUtc: day,
+    startTimeKnown: false,
+    maxDepthM: 20,
+    durationS: 38 * 60,
+    site: wall,
+    ...over,
+  });
+
+  it('asks about 20 m and 20.5 m at one site on one day', () => {
+    // Midnight compared with midnight scored as a perfect time match, and these
+    // two dives were merged into one without a question.
+    const outcome = matchObservation(undated({ maxDepthM: 20.5, durationS: 31 * 60, site: wall }), [
+      logged(),
+    ]);
+    expect(outcome.decision).toBe('ambiguous');
+    expect(outcome.best?.candidateId).toBe('dive-1');
+    expect(outcome.note).toMatch(/no start time/i);
+  });
+
+  it('asks even when everything else is identical', () => {
+    const outcome = matchObservation(undated({ maxDepthM: 20, durationS: 38 * 60, site: wall }), [
+      logged(),
+    ]);
+    expect(outcome.decision).toBe('ambiguous');
+  });
+
+  it('asks when only one of the two knows the time, however late in the day', () => {
+    const afternoon = new Date('2025-08-16T21:30:00Z');
+    const fromSheet = matchObservation(undated({ maxDepthM: 20, site: wall }), [
+      logged({ startTimeLocal: afternoon, startTimeUtc: afternoon, startTimeKnown: true }),
+    ]);
+    const fromWatch = matchObservation(
+      observation({ startTime: { local: afternoon, raw: '' }, maxDepthM: 20, site: wall }),
+      [logged()],
+    );
+    expect(fromSheet.decision).toBe('ambiguous');
+    expect(fromWatch.decision).toBe('ambiguous');
+  });
+
+  it('does not ask about another day, or about a date and nothing else in common', () => {
+    const nextDay = new Date('2025-08-17T00:00:00Z');
+    expect(
+      matchObservation(
+        undated({ startTime: { local: nextDay, raw: '', dateOnly: true }, site: wall }),
+        [logged()],
+      ).decision,
+    ).toBe('create');
+    expect(
+      matchObservation(undated({ maxDepthM: 9, site: { name: 'Quarry' } }), [logged()]).decision,
+    ).toBe('create');
+  });
+
+  it('still recognises the same dive by its own id', () => {
+    const outcome = matchObservation(undated({ sourceRef: 'abc' }), [
+      logged({ sourceRefs: ['abc'] }),
+    ]);
+    expect(outcome.decision).toBe('merge');
+  });
+});

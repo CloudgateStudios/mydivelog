@@ -214,7 +214,7 @@ function Row({ row }: { row: StoredRow }) {
             ? local
                 .replace(/^@date:/, '')
                 .replace('T', ' ')
-                .slice(0, 19)
+                .slice(0, observation['startTimeKnown'] === false ? 10 : 19)
             : '—'}{' '}
           <span className="muted">{offset(observation['tzOffsetMinutes'] as number)}</span>
         </div>

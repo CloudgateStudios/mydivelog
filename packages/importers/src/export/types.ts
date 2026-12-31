@@ -21,6 +21,8 @@ export type ExportableDive = {
   diveNumber?: number;
   startTimeLocal?: Date;
   startTimeUtc?: Date;
+  /** `false` when only the date was ever recorded. Absent means known. */
+  startTimeKnown?: false;
   tzOffsetMinutes?: number;
   durationS?: number;
   maxDepthM?: number;

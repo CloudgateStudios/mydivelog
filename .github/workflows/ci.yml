@@ -436,6 +436,12 @@ jobs:
           check "uddf: malformed UTC offset"           '\-00:0[456]'      fixtures/uddf-sample.uddf
           check "uddf: leadquantity sentinel"          'leadquantity>0.0' fixtures/uddf-sample.uddf
           check "uddf: site name equal to opaque id"   '<name>site_'      fixtures/uddf-sample.uddf
+          if head -1 fixtures/four-facts.csv | grep -qi 'time'; then
+            echo "::error file=fixtures/four-facts.csv::Fixture hazard removed: no start time column"
+            fail=1
+          else
+            echo "ok   four facts: no start time column"
+          fi
           exit $fail
 
       - name: Assert the two fixtures still overlap

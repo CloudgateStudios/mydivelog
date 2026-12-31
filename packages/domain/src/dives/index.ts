@@ -36,9 +36,10 @@ export function renumberDives(dives: readonly NumberableDive[], startAt = 1): Re
 
   const ordered = [...dives].sort((a, b) => {
     const d = a.startTimeUtc.getTime() - b.startTimeUtc.getTime();
-    // Ties are broken by id so the result is deterministic. Repetitive dives
-    // logged with only a date and no time genuinely collide.
-    return d !== 0 ? d : a.id.localeCompare(b.id);
+    // Repetitive dives logged with only a date and no time genuinely collide.
+    // The numbers they already have are the only record of their order, so
+    // renumbering keeps it; id is last, so the result is always deterministic.
+    return d || a.diveNumber - b.diveNumber || a.id.localeCompare(b.id);
   });
 
   const changes: Renumbering[] = [];
@@ -160,6 +161,10 @@ export function findDuplicateDiveNumbers(dives: readonly NumberableDive[]): numb
 export type IntervalDive = {
   id: string;
   startTimeUtc: Date;
+  /** `false` when only the date is known. Absent means known. */
+  startTimeKnown?: boolean;
+  /** Orders dives that share an instant, which date-only ones all do. */
+  diveNumber?: number;
   durationS: number | null;
 };
 
@@ -175,12 +180,19 @@ export type DiveInterval = {
  * Repetition index counts dives within the same *local* day. The caller passes
  * an offset per dive because a trip can cross zones, and because a source's
  * recorded offset may itself be wrong.
+ *
+ * A dive with no recorded start time still counts towards the day, but has no
+ * interval on either side of it: measuring from its midnight placeholder would
+ * report a surface interval nobody had.
  */
 export function computeIntervals(
   dives: readonly (IntervalDive & { tzOffsetMinutes: number })[],
 ): DiveInterval[] {
   const ordered = [...dives].sort(
-    (a, b) => a.startTimeUtc.getTime() - b.startTimeUtc.getTime() || a.id.localeCompare(b.id),
+    (a, b) =>
+      a.startTimeUtc.getTime() - b.startTimeUtc.getTime() ||
+      (a.diveNumber ?? 0) - (b.diveNumber ?? 0) ||
+      a.id.localeCompare(b.id),
   );
 
   const out: DiveInterval[] = [];
@@ -195,7 +207,8 @@ export function computeIntervals(
     currentDay = day;
 
     let surfaceIntervalS: number | null = null;
-    if (previousEnd !== null) {
+    const timed = dive.startTimeKnown !== false;
+    if (previousEnd !== null && timed) {
       const gap = Math.round((dive.startTimeUtc.getTime() - previousEnd) / 1000);
       // A negative gap means overlapping dives, which is bad data rather than a
       // negative surface interval. Report nothing instead of nonsense.
@@ -205,7 +218,7 @@ export function computeIntervals(
     out.push({ id: dive.id, surfaceIntervalS, repetitionIndex: repetition });
 
     previousEnd =
-      dive.durationS !== null ? dive.startTimeUtc.getTime() + dive.durationS * 1000 : null;
+      timed && dive.durationS !== null ? dive.startTimeUtc.getTime() + dive.durationS * 1000 : null;
   }
 
   return out;

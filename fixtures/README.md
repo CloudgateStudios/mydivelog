@@ -9,6 +9,7 @@ Test data for the import and merge engine.
 | `spreadsheet-sample.csv` | Redacted from a real 197-row dive log           | Generic tabular importer, column mapping       |
 | `spreadsheet-sample.xlsx`| The same rows, as Excel wrote them              | Workbook reader: sparse cells, formulas, sheets|
 | `uddf-sample.uddf`       | Redacted from a real Oceanic+ UDDF 3.2.1 export | UDDF importer, profile decoding                |
+| `four-facts.csv`         | Written by hand, not from a real log            | A logbook of site, date, depth and duration    |
 | `expected/merged.json`   | Hand-verified, then generated                   | Golden snapshot of the merged result           |
 
 ## Redaction
@@ -44,6 +45,11 @@ fixtures — they are the reason the fixtures exist:
 | Formula cells carrying a cached value           | `spreadsheet-sample.xlsx` |
 | Trailing rows holding a style and no value      | `spreadsheet-sample.xlsx` |
 | A cell typed outside the table, with no heading | `spreadsheet-sample.xlsx` |
+
+`four-facts.csv` carries one hazard, and it is what is missing: there is no time
+column at all, and two dives fall on one day. A date with no time used to be read
+as a dive that began at midnight, which showed `00:00` to the diver and merged two
+different dives at one site. Do not add a time column to it.
 
 Do not "clean up" these files. A fixture that parses easily tests nothing.
 

@@ -506,6 +506,12 @@ model Dive {
   tzOffsetMinutes Int
   tzName          String?
 
+  // Many divers record a date and no time of day. The columns above still need
+  // an instant to sort by, so such a dive sits at midnight, and this is what
+  // says the midnight is a placeholder. Nothing may show or compare a time of
+  // day without checking it first.
+  startTimeKnown Boolean @default(true)
+
   durationS        Int?
   maxDepthM        Float?
   avgDepthM        Float?

@@ -16,6 +16,8 @@
  */
 
 const ISO = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?(?:\.(\d+))?(.*)$/;
+/** A date and nothing else, which is what a dive logged without a time has. */
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const OFFSET = /^(?:([+-])(\d{2}):?(\d{2})|(Z))$/;
 
 export type ParsedTimestamp = {
@@ -23,12 +25,15 @@ export type ParsedTimestamp = {
   local: Date;
   /** Minutes east of UTC, exactly as the file wrote it. Not repaired here. */
   offsetMinutes?: number;
+  /** The file gave no time of day, so `local` is midnight as a placeholder. */
+  dateOnly?: boolean;
   raw: string;
 };
 
 export function parseUddfDateTime(text: string): ParsedTimestamp | undefined {
   const trimmed = text.trim();
-  const m = ISO.exec(trimmed);
+  const dateOnly = DATE_ONLY.test(trimmed);
+  const m = ISO.exec(dateOnly ? `${trimmed}T00:00` : trimmed);
   if (!m) return undefined;
 
   const [, year, month, day, hour, minute, second, fraction, rest] = m;
@@ -56,6 +61,8 @@ export function parseUddfDateTime(text: string): ParsedTimestamp | undefined {
   if (local.getUTCFullYear() !== Number(year) || local.getUTCMonth() !== Number(month) - 1) {
     return undefined;
   }
+
+  if (dateOnly) return { local, dateOnly, raw: trimmed };
 
   const offsetMinutes = parseOffset(rest ?? '');
   return offsetMinutes === undefined

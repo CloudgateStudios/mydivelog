@@ -273,6 +273,33 @@ describe('time fields', () => {
   });
 });
 
+describe('a dive with a date and no start time', () => {
+  const DAY = new Date('2026-03-06T00:00:00Z');
+  const dated = () =>
+    sheetRow({ fields: { startTimeLocal: DAY, startTimeKnown: false, maxDepthM: 14 } });
+
+  it('is marked as having none', async () => {
+    const { created } = await repo.commit(scope, await batch('spreadsheet'), [dated()]);
+    expect((await diveOf(created[0] as string)).startTimeKnown).toBe(false);
+  });
+
+  it('takes the time from a source that has one, and gives it back on revert', async () => {
+    const { created } = await repo.commit(scope, await batch('spreadsheet'), [dated()]);
+    const id = created[0] as string;
+
+    const watch = await batch('uddf');
+    await repo.commit(scope, watch, [watchRow(id)]);
+    const merged = await diveOf(id);
+    expect(merged.startTimeKnown).toBe(true);
+    expect(merged.startTimeLocal.toISOString()).toBe(WATCH_TIME.toISOString());
+
+    await repo.revert(scope, watch);
+    const back = await diveOf(id);
+    expect(back.startTimeKnown).toBe(false);
+    expect(back.startTimeLocal.toISOString()).toBe(DAY.toISOString());
+  });
+});
+
 describe('sites and tags', () => {
   const withSite = (over: Record<string, unknown> = {}): CommitRow =>
     sheetRow({

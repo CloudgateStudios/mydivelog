@@ -8,6 +8,7 @@ import { Notice, SubmitButton } from '../../../components/StaffForm';
 import {
   celsius,
   coordinates,
+  date,
   dateTime,
   kilograms,
   metres,
@@ -15,6 +16,7 @@ import {
   offset,
   provenanceValue,
   shortId,
+  startOf,
 } from '../../../lib/format';
 
 export const dynamic = 'force-dynamic';
@@ -50,6 +52,13 @@ export default async function DiveDetail({
   if (!dive) notFound();
 
   const sourceById = new Map(dive.sources.map((s) => [s.id, s]));
+
+  // Sources that gave a date and no time: their midnight is ours, not theirs.
+  const dateOnly = new Set(
+    dive.provenance
+      .filter((p) => p.fieldPath === 'startTimeKnown' && p.value === false)
+      .map((p) => p.sourceId),
+  );
 
   // Grouped by field so the competing assertions sit next to each other, which
   // is the only arrangement that answers "why does it say that".
@@ -185,6 +194,12 @@ export default async function DiveDetail({
                   />
                 </label>
               </div>
+              {!dive.startTimeKnown && (
+                <p className="hint">
+                  No start time was recorded for this dive, only the date. The midnight above is a
+                  placeholder; saving a different time records it as the real one.
+                </p>
+              )}
               <p className="hint">
                 The offset is minutes, not hours: −240 is −04:00. The sample UDDF writes
                 &ldquo;−00:04&rdquo; meaning −04:00, which is the mistake this field usually exists
@@ -313,8 +328,11 @@ export default async function DiveDetail({
       <div className="panel">
         <table>
           <tbody>
-            <Field label="Start (local)" value={dateTime(dive.startTimeLocal)} />
-            <Field label="Start (UTC)" value={dateTime(dive.startTimeUtc)} />
+            <Field label="Start (local)" value={startOf(dive)} />
+            <Field
+              label="Start (UTC)"
+              value={dive.startTimeKnown ? dateTime(dive.startTimeUtc) : '—'}
+            />
             <Field
               label="Offset"
               value={
@@ -413,7 +431,9 @@ export default async function DiveDetail({
                   <span className="tag">{source.sourceKind}</span>
                 </td>
                 <td className="mono muted">{source.sourceRef ?? '—'}</td>
-                <td className="muted">{dateTime(source.recordedAt)}</td>
+                <td className="muted">
+                  {dateOnly.has(source.id) ? date(source.recordedAt) : dateTime(source.recordedAt)}
+                </td>
                 <td>
                   {source.importBatchId ? (
                     <a href={`/imports/${source.importBatchId}`} className="mono">
@@ -454,7 +474,10 @@ export default async function DiveDetail({
                     {WITHHELD_FIELD_PATHS.has(fieldPath) ? (
                       <span className="withheld">withheld from staff</span>
                     ) : (
-                      provenanceValue(redactProvenanceValue(fieldPath, row.value))
+                      provenanceValue(
+                        redactProvenanceValue(fieldPath, row.value),
+                        dateOnly.has(row.sourceId),
+                      )
                     )}
                   </td>
                   <td>

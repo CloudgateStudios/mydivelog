@@ -200,7 +200,7 @@ function readTime(
   // Time lives in its own column, as a day fraction in this workbook
   // (0.41180555… is 09:53) but as clock text in plenty of others.
   const timeCell = cellFor(row, mapping, 'timeIn');
-  let seconds = 0;
+  let seconds: number | undefined;
   if (timeCell !== undefined) {
     const parsed = readTimeOfDay(timeCell);
     if (parsed === undefined) {
@@ -208,7 +208,7 @@ function readTime(
         issue(
           'warning',
           'unreadable_time',
-          `Start time "${timeCell}" is not a time of day; the dive is placed at midnight.`,
+          `Start time "${timeCell}" is not a time of day, so only the date was kept.`,
           'startTime',
         ),
       );
@@ -221,8 +221,12 @@ function readTime(
   // diver wrote down, so the offset stays unknown rather than being invented
   // from the server's timezone or from a site we have not resolved yet.
   obs.startTime = completeTime({
-    local: new Date(date.getTime() + seconds * 1000),
+    local: new Date(date.getTime() + (seconds ?? 0) * 1000),
     raw: obs.startTime.raw,
+    // Many divers write down a date and nothing else. That is a complete
+    // record rather than a problem, so it raises no issue — but the midnight
+    // above is ours and not theirs, and has to say so.
+    ...(seconds === undefined ? { dateOnly: true } : {}),
   });
 }
 

@@ -427,3 +427,36 @@ describe('list fields union rather than compete', () => {
     expect(r.value).toEqual(['Shore', 'Night']);
   });
 });
+
+describe('a source that knows only the date', () => {
+  const day = new Date('2026-03-06T00:00:00Z');
+  const dateOnly = (sourceId: string, recordedAt: Date) => ({
+    sourceId,
+    sourceKind: 'spreadsheet',
+    recordedAt,
+    fields: { startTimeLocal: day, startTimeKnown: false },
+  });
+
+  it('never beats one that knows the time, even when it would outrank it', () => {
+    for (const sourceKind of ['spreadsheet', 'uddf']) {
+      const merged = mergeDive([
+        {
+          sourceId: 'timed',
+          sourceKind,
+          recordedAt: RECORDED,
+          fields: { startTimeLocal: RECORDED },
+        },
+        dateOnly('dated', LATER),
+      ]);
+      expect(selectedValues(merged)['startTimeLocal']).toEqual(RECORDED);
+      expect(selectedValues(merged)['startTimeKnown']).toBeUndefined();
+      expect(merged.contestedFields).toEqual([]);
+    }
+  });
+
+  it('is used, and says so, when it is all there is', () => {
+    const values = selectedValues(mergeDive([dateOnly('dated', RECORDED)]));
+    expect(values['startTimeLocal']).toEqual(day);
+    expect(values['startTimeKnown']).toBe(false);
+  });
+});

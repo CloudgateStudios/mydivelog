@@ -55,7 +55,7 @@ export function createTripRepository(prisma: PrismaClient) {
           durationS: true,
           site: { select: { id: true, name: true } },
         },
-        orderBy: { startTimeUtc: 'asc' },
+        orderBy: [{ startTimeUtc: 'asc' }, { diveNumber: 'asc' }],
       });
       return { trip, dives };
     },
@@ -143,7 +143,7 @@ export function createTripRepository(prisma: PrismaClient) {
           site: { select: { name: true, region: { select: { name: true } } } },
           siteId: true,
         },
-        orderBy: { startTimeUtc: 'desc' },
+        orderBy: [{ startTimeUtc: 'desc' }, { diveNumber: 'desc' }],
         take: limit,
       });
     },

@@ -34,6 +34,11 @@ const diveFields = {
   startTimeLocal: z.iso.datetime({ local: true }),
   tzOffsetMinutes: z.number().int().min(-840).max(840),
   tzName: z.string().max(64).nullish(),
+  /**
+   * `false` when only the date is known. The times above are then midnight, a
+   * placeholder to sort by, and must not be shown as a time of day.
+   */
+  startTimeKnown: z.boolean().optional(),
 
   durationS: Seconds.min(0).max(MAX_DURATION_S).nullish(),
   maxDepthM: Metres.min(0).max(MAX_DEPTH_M).nullish(),
@@ -77,6 +82,7 @@ export const Dive = z.object({
   id: Uuid,
   ...diveFields,
   diveNumber: z.number().int().positive(),
+  startTimeKnown: z.boolean(),
   hasProfile: z.boolean(),
   hasContestedFields: z.boolean(),
   surfaceIntervalS: Seconds.nullable(),
@@ -478,6 +484,8 @@ export const DiveDetail = Dive.extend({
         sourceKind: z.string(),
         sourceRef: z.string().nullish(),
         recordedAt: IsoDateTime,
+        /** This source gave a date and no time, so `recordedAt` is midnight. */
+        dateOnly: z.boolean().default(false),
       }),
     )
     .default([]),

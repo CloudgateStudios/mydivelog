@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 /**
- * Loads the two real seed files into a local logbook, through the API.
+ * Loads two local logbooks through the API.
+ *
+ * The first is the two real seed files: a spreadsheet and a dive computer, with
+ * everything a dive can carry. The second diver wrote down a site, a date, a
+ * depth and a duration, which is what a great many logbooks hold. Any screen
+ * has to be worth looking at for both of them.
  *
  *   pnpm dev      # in one terminal
  *   pnpm demo     # in another
@@ -17,7 +22,18 @@ import { fileURLToPath } from 'node:url';
 
 const API = process.env.API_URL ?? 'http://localhost:53001';
 const WEB = process.env.WEB_URL ?? 'http://localhost:53000';
-const EMAIL = process.env.DEMO_EMAIL ?? 'demo@mydivelog.invalid';
+const DIVERS = [
+  {
+    email: process.env.DEMO_EMAIL ?? 'demo@mydivelog.invalid',
+    displayName: 'Demo diver',
+    files: ['spreadsheet-sample.csv', 'uddf-sample.uddf'],
+  },
+  {
+    email: 'four-facts@mydivelog.invalid',
+    displayName: 'Four-fact diver',
+    files: ['four-facts.csv'],
+  },
+];
 
 const root = new URL('../', import.meta.url);
 const fixture = (name) => readFileSync(fileURLToPath(new URL(`fixtures/${name}`, root)));
@@ -33,25 +49,32 @@ async function main() {
     die(`The API is not answering at ${API}. Start it with \`pnpm dev\` and try again.`);
   }
 
+  for (const diver of DIVERS) await loadLogbook(diver);
+
+  console.log(`  Admin panel: ${process.env.ADMIN_URL ?? 'http://localhost:53002'}\n`);
+}
+
+async function loadLogbook({ email, displayName, files }) {
   // The dev-only stub login. It is refused unless AUTH_DEV_LOGIN_ENABLED is
   // set, which is why this script cannot be pointed at a deployed environment
   // by accident.
   const login = await fetch(`${API}/v1/auth/dev/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: EMAIL, displayName: 'Demo diver' }),
+    body: JSON.stringify({ email, displayName }),
   });
   if (!login.ok) {
     const problem = await login.json().catch(() => ({}));
     die(
-      `Could not sign in as ${EMAIL}: ${problem.detail ?? login.status}. ` +
+      `Could not sign in as ${email}: ${problem.detail ?? login.status}. ` +
         'Set AUTH_DEV_LOGIN_ENABLED=true in .env for local development.',
     );
   }
   const { accessToken } = await login.json();
   const auth = { authorization: `Bearer ${accessToken}` };
 
-  for (const name of ['spreadsheet-sample.csv', 'uddf-sample.uddf']) {
+  console.log(`\n${displayName}`);
+  for (const name of files) {
     const form = new FormData();
     form.set('file', new Blob([fixture(name)]), name);
 
@@ -106,17 +129,17 @@ async function main() {
   const link = await fetch(`${API}/v1/auth/email/request`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: EMAIL }),
+    body: JSON.stringify({ email }),
   });
 
   console.log(`\n  ${total}${more} dives in the logbook.\n`);
-  console.log(`  Open ${WEB} and sign in as ${EMAIL}.`);
+  console.log(`  Open ${WEB} and sign in as ${email}.`);
   console.log(
     link.ok
       ? '  A sign-in link was written to the API log — look for "magic link for".'
       : '  Request a sign-in link from the sign-in page.',
   );
-  console.log(`\n  Admin panel: ${process.env.ADMIN_URL ?? 'http://localhost:53002'}\n`);
+  console.log('');
 }
 
 main().catch((error) => die(String(error)));

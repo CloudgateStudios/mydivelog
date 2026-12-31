@@ -419,6 +419,45 @@ describe('review decisions', () => {
   });
 });
 
+describe('a logbook of four facts: site, date, depth and duration', () => {
+  const sheet = (row: string): Uint8Array =>
+    new TextEncoder().encode(`Date,Dive Site,Max Depth (m),Duration (minutes)\n${row}\n`);
+
+  it('imports without a problem and never claims a start time', async () => {
+    const batchId = await importFile('four-facts.csv');
+    const batch = await imports.get(scope, batchId);
+    expect(batch.rows.every((r) => r.decision === 'create')).toBe(true);
+    expect(batch.rows.flatMap((r) => r.issues as unknown[])).toEqual([]);
+
+    await commitAll(batchId);
+    const dives = await prisma.dive.findMany({ where: { userId } });
+    expect(dives).toHaveLength(7);
+    expect(dives.every((d) => d.startTimeKnown === false)).toBe(true);
+
+    for (const format of ['csv', 'uddf', 'mydivelog'] as const) {
+      const { body } = await exports.export(scope, format, 'metric');
+      if (format === 'mydivelog') expect(body).toContain('"startTimeKnown": false');
+      else expect(body).not.toContain('00:00');
+    }
+  });
+
+  it('numbers a newest-first sheet from its oldest dive', async () => {
+    await commitAll(await importFile('four-facts.csv'));
+    const dives = await prisma.dive.findMany({ where: { userId }, orderBy: { diveNumber: 'asc' } });
+    const days = dives.map((d) => d.startTimeLocal.toISOString().slice(0, 10));
+    expect(days).toEqual([...days].sort());
+  });
+
+  it('asks about 20.5 m where 20 m is already logged, instead of merging', async () => {
+    await commitAll(await importFile('four-facts.csv'));
+
+    const batchId = await imports.create(scope, 'more.csv', sheet('2025-08-16,North Wall,20.5,31'));
+    const [row] = (await imports.get(scope, batchId)).rows;
+    expect(row?.decision).toBe('pending');
+    expect(row?.matchDiveId).not.toBeNull();
+  });
+});
+
 describe('revert through the service', () => {
   it('undoes a committed import', async () => {
     const batchId = await importFile('spreadsheet-sample.csv');

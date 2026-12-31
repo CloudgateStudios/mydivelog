@@ -67,6 +67,16 @@ export type ObservedTime = {
   raw: string;
   /** Set when the offset failed a semantic check — see `repairOffset`. */
   offsetSuspect?: boolean;
+  /**
+   * The source gave a date and no time of day.
+   *
+   * `local` still holds an instant, because everything downstream sorts by
+   * one, and midnight is the only honest placeholder. This says it *is* a
+   * placeholder. Without it two dives logged by date alone look as though they
+   * started at the same second, which is the strongest evidence matching has
+   * that they are one dive.
+   */
+  dateOnly?: boolean;
 };
 
 export type ObservedSite = {

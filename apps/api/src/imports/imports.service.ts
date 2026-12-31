@@ -253,6 +253,7 @@ export class ImportsService {
       id: dive.id,
       startTimeUtc: dive.startTimeUtc,
       startTimeLocal: dive.startTimeLocal,
+      startTimeKnown: dive.startTimeKnown,
       ...(dive.durationS === null ? {} : { durationS: dive.durationS }),
       ...(dive.maxDepthM === null ? {} : { maxDepthM: dive.maxDepthM }),
       ...(dive.site

@@ -79,6 +79,11 @@ export class DivesService {
 
     const sourceById = new Map(dive.sources.map((source) => [source.id, source]));
     const { sources, provenance, tags, buddies, site, profile, ...rest } = dive;
+    const dateOnly = new Set(
+      provenance
+        .filter((row) => row.fieldPath === 'startTimeKnown' && row.value === false)
+        .map((row) => row.sourceId),
+    );
 
     return {
       ...rest,
@@ -107,17 +112,32 @@ export class DivesService {
         sourceKind: source.sourceKind,
         sourceRef: source.sourceRef,
         recordedAt: source.recordedAt,
+        dateOnly: dateOnly.has(source.id),
       })),
       // Flattened with the source's kind attached, because a source id means
       // nothing to a diver and "your spreadsheet" means everything.
-      provenance: provenance.map((row) => ({
-        fieldPath: row.fieldPath,
-        value: row.value,
-        isSelected: row.isSelected,
-        sourceKind: sourceById.get(row.sourceId)?.sourceKind ?? 'unknown',
-        sourceRef: sourceById.get(row.sourceId)?.sourceRef ?? null,
-        recordedAt: sourceById.get(row.sourceId)?.recordedAt ?? row.diveId,
-      })),
+      //
+      // A source that gave only a date is reported as having given a date. Its
+      // midnight is ours, and so is the `startTimeKnown` row recording that.
+      provenance: provenance
+        .filter(
+          (row) =>
+            row.fieldPath !== 'startTimeKnown' &&
+            !(row.fieldPath === 'startTimeUtc' && dateOnly.has(row.sourceId)),
+        )
+        .map((row) => ({
+          fieldPath: row.fieldPath,
+          value:
+            row.fieldPath === 'startTimeLocal' &&
+            dateOnly.has(row.sourceId) &&
+            typeof row.value === 'string'
+              ? row.value.replace(/T.*$/, '')
+              : row.value,
+          isSelected: row.isSelected,
+          sourceKind: sourceById.get(row.sourceId)?.sourceKind ?? 'unknown',
+          sourceRef: sourceById.get(row.sourceId)?.sourceRef ?? null,
+          recordedAt: sourceById.get(row.sourceId)?.recordedAt ?? row.diveId,
+        })),
     };
   }
 
@@ -148,7 +168,11 @@ export class DivesService {
   async update(scope: UserScope, id: string, input: UpdateDive) {
     const patch: Record<string, unknown> = { ...input };
     if (input.startTimeUtc) patch['startTimeUtc'] = new Date(input.startTimeUtc);
-    if (input.startTimeLocal) patch['startTimeLocal'] = wallClock(input.startTimeLocal);
+    if (input.startTimeLocal) {
+      patch['startTimeLocal'] = wallClock(input.startTimeLocal);
+      // Supplying a time is what makes it known, unless the caller says not.
+      patch['startTimeKnown'] = input.startTimeKnown ?? true;
+    }
 
     const updated = await this.repo.update(scope, id, patch as never);
     if (!updated) throw notFound('Dive');
@@ -248,7 +272,14 @@ export class DivesService {
   async intervals(scope: UserScope) {
     const rows = await this.prisma.dive.findMany({
       where: { userId: scope.userId, deletedAt: null },
-      select: { id: true, startTimeUtc: true, durationS: true, tzOffsetMinutes: true },
+      select: {
+        id: true,
+        startTimeUtc: true,
+        startTimeKnown: true,
+        diveNumber: true,
+        durationS: true,
+        tzOffsetMinutes: true,
+      },
     });
     return computeIntervals(rows);
   }

@@ -146,6 +146,7 @@ function toObservation(dive: SerializedDive): DiveObservation {
     ...(dive.startTimeLocal ? { local: new Date(dive.startTimeLocal) } : {}),
     ...(dive.startTimeUtc ? { utc: new Date(dive.startTimeUtc) } : {}),
     ...(dive.tzOffsetMinutes === undefined ? {} : { offsetMinutes: dive.tzOffsetMinutes }),
+    ...(dive.startTimeKnown === false ? { dateOnly: true } : {}),
   };
 
   const copy = <K extends keyof DiveObservation>(key: K, value: DiveObservation[K]): void => {

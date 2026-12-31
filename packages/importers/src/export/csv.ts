@@ -58,7 +58,9 @@ function row(dive: ExportableDive, imperial: boolean): (string | number | undefi
   return [
     dive.diveNumber,
     dive.startTimeLocal?.toISOString().slice(0, 10),
-    dive.startTimeLocal?.toISOString().slice(11, 16),
+    // Blank, not 00:00, when the diver never recorded one. An empty cell comes
+    // back in as "no time"; a midnight comes back as a night dive.
+    dive.startTimeKnown === false ? undefined : dive.startTimeLocal?.toISOString().slice(11, 16),
     dive.durationS === undefined ? undefined : Math.round(dive.durationS / 60),
     depth,
     airT,

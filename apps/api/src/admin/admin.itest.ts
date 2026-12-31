@@ -390,6 +390,24 @@ describe('accounts', () => {
 // ---------------------------------------------------------------------------
 
 describe('dives', () => {
+  it('leaves an unknown start time unknown until somebody supplies one', async () => {
+    const id = await makeDive();
+    const midnight = '2026-03-06T00:00:00';
+    await prisma.dive.update({
+      where: { id },
+      data: { startTimeLocal: new Date(`${midnight}Z`), startTimeKnown: false },
+    });
+    const correct = (body: object) =>
+      http.patch(`/v1/admin/dives/${id}`).send({ ...body, reason: 'reported by the diver' });
+
+    // The form posts every field back, the placeholder included.
+    await correct({ startTimeLocal: midnight, maxDepthM: 12 }).expect(200);
+    expect((await prisma.dive.findUniqueOrThrow({ where: { id } })).startTimeKnown).toBe(false);
+
+    await correct({ startTimeLocal: '2026-03-06T14:10:00' }).expect(200);
+    expect((await prisma.dive.findUniqueOrThrow({ where: { id } })).startTimeKnown).toBe(true);
+  });
+
   it('corrects a dive and bumps the version offline clients sync on', async () => {
     const id = await makeDive();
     const before = await prisma.dive.findUnique({ where: { id } });

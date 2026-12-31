@@ -59,6 +59,20 @@ describe('renumberDives', () => {
   });
 });
 
+describe('renumbering dives that share a date and have no time', () => {
+  it('keeps the order their numbers already give them', () => {
+    const day = new Date('2026-03-06T00:00:00Z');
+    const changes = renumberDives([
+      { id: 'a', startTimeUtc: day, diveNumber: 12 },
+      { id: 'z', startTimeUtc: day, diveNumber: 11 },
+    ]);
+    expect(changes).toEqual([
+      { id: 'z', from: 11, to: 1 },
+      { id: 'a', from: 12, to: 2 },
+    ]);
+  });
+});
+
 describe('renumberPlan', () => {
   it('parks in the negatives before landing, so a shift cannot collide', () => {
     // The uniqueness index is partial and so cannot be deferred; a naive
@@ -124,6 +138,19 @@ describe('computeIntervals', () => {
       { id: '2', startTimeUtc: at('2026-03-06T11:00:00Z'), durationS: 1800, tzOffsetMinutes: 0 },
     ]);
     expect(result[1]!.surfaceIntervalS).toBeNull();
+  });
+
+  it('reports no interval beside a dive with no start time, but still counts it', () => {
+    const day = at('2026-03-06T00:00:00Z');
+    const known = { durationS: 1800, tzOffsetMinutes: 0 };
+    const result = computeIntervals([
+      { id: 'b', startTimeUtc: at('2026-03-06T10:00:00Z'), diveNumber: 3, ...known },
+      { id: 'z', startTimeUtc: day, startTimeKnown: false, diveNumber: 1, ...known },
+      { id: 'a', startTimeUtc: day, startTimeKnown: false, diveNumber: 2, ...known },
+    ]);
+    expect(result.map((r) => r.id)).toEqual(['z', 'a', 'b']);
+    expect(result.map((r) => r.surfaceIntervalS)).toEqual([null, null, null]);
+    expect(result.map((r) => r.repetitionIndex)).toEqual([1, 2, 3]);
   });
 });
 

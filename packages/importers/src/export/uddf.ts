@@ -123,7 +123,11 @@ function renderDive(
     // Written with a correct offset, unlike the export that started all this.
     dive.startTimeLocal === undefined
       ? undefined
-      : `        <datetime>${localIso(dive.startTimeLocal, dive.tzOffsetMinutes)}</datetime>`,
+      : dive.startTimeKnown === false
+        ? // The date alone. A midnight here would be read back, by us or by any
+          // other program, as a dive that really began at 00:00.
+          `        <datetime>${dive.startTimeLocal.toISOString().slice(0, 10)}</datetime>`
+        : `        <datetime>${localIso(dive.startTimeLocal, dive.tzOffsetMinutes)}</datetime>`,
   ].filter((line): line is string => line !== undefined);
 
   const after = [
